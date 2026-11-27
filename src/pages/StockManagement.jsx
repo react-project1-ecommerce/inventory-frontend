@@ -101,7 +101,7 @@ const handleSubmit = async (e) => {
   quantity: Number(quantity),
   purchasePrice: movementType === "in" ? Number(purchasePrice) : undefined,
   reason,
-}
+},
       {
         headers: {
           Authorization: `Bearer ${token}`,
