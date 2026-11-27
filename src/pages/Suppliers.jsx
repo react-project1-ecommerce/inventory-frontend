@@ -103,7 +103,7 @@ const Suppliers = () => {
         <main className="p-6">
 
           {loading ? (
-            <Loader message="Loading suppliers..." />
+            <Loader message="Loading Suppliers..." />
           ) : (
 
             <>

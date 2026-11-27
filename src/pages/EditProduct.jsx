@@ -252,7 +252,7 @@ return (
 
               <div>
                 <label className="block mb-1 font-medium">
-                  Price
+                  Price (₹)
                 </label>
 
                 <input

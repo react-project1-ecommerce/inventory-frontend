@@ -46,11 +46,11 @@ const Sidebar = () => {
         </div>
 
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
-          Sales
+          <Link to="/sales-management">Sales</Link>
         </div>
 
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
-          Reports
+          <Link to="/reports">Reports</Link>
         </div>
 
       </nav>

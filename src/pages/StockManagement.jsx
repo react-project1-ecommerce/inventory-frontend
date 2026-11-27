@@ -17,6 +17,8 @@ const StockManagement = () => {
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
 
+  const [purchasePrice, setPurchasePrice] = useState("");
+
   useEffect(()=>{
 
        const unsubscribe = onAuthStateChanged(auth,(user)=>{
@@ -72,6 +74,14 @@ const handleSubmit = async (e) => {
     return;
   }
 
+  if (
+    movementType === "in" &&
+  (!purchasePrice || Number(purchasePrice) <= 0)
+) {
+  alert("Please enter a valid Purchase Price per Unit.");
+  return;
+}
+
   try {
     const user = auth.currentUser;
 
@@ -85,12 +95,13 @@ const handleSubmit = async (e) => {
 
     const res = await axios.post(
       `${import.meta.env.VITE_API_URL}/api/products/stock`,
-      {
-        productId: product,
-        movementType,
-        quantity: Number(quantity),
-        reason,
-      },
+    {
+  productId: product,
+  movementType,
+  quantity: Number(quantity),
+  purchasePrice: movementType === "in" ? Number(purchasePrice) : undefined,
+  reason,
+}
       {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -103,6 +114,7 @@ const handleSubmit = async (e) => {
     setProduct("");
     setQuantity("");
     setReason("");
+    setPurchasePrice("");
 
     await fetchProducts(user);
 
@@ -148,7 +160,10 @@ const handleSubmit = async (e) => {
                     type="radio"
                     value="in"
                     checked={movementType === "in"}
-                    onChange={(e) => setMovementType(e.target.value)}
+                    onChange={(e) => {
+                      setMovementType(e.target.value);
+                      setPurchasePrice("");
+                     }}
                   />
                   Stock In
                 </label>
@@ -158,7 +173,10 @@ const handleSubmit = async (e) => {
                     type="radio"
                     value="out"
                     checked={movementType === "out"}
-                    onChange={(e) => setMovementType(e.target.value)}
+                    onChange={(e) => {
+                       setMovementType(e.target.value);
+                       setPurchasePrice("");
+                    }}
                   />
                   Stock Out
                 </label>
@@ -208,6 +226,26 @@ const handleSubmit = async (e) => {
                 required
               />
             </div>
+
+            {/*  for InventoryBatch insertion of Purchase price */}
+
+            {movementType === "in" && (
+  <div>
+    <label className="block mb-2 font-medium">
+      Purchase Price per Unit (₹)
+    </label>
+
+    <input
+      type="number"
+      min="0.01"
+      step="0.01"
+      value={purchasePrice}
+      onChange={(e) => setPurchasePrice(e.target.value)}
+      className="w-full border rounded p-2"
+      required
+    />
+  </div>
+)}
 
             <div>
               <label className="block mb-2 font-medium">

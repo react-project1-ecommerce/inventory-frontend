@@ -4,6 +4,8 @@ import axios from "axios";
 import Header from "../header/Header";
 import Sidebar from "../header/Sidebar";
 import { toast } from 'react-toastify';
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase";
 
 const AddProduct = () => {
 
@@ -15,40 +17,57 @@ const AddProduct = () => {
     category: "",
     quantity: "",
     price: "",
+    purchasePrice: "",
     supplier: "",
     department: "",
     description: "",
   });
 
+  const [user,setUser]= useState(null);
   const [error, setError] = useState("");
 
   const [categories, setCategories] = useState([]);
 
-  useEffect(() => {
 
-  const fetchCategories = async () => {
+useEffect(() => {
+  const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    if (!currentUser) {
+      navigate("/login");
+      return;
+    }
+
+    setUser(currentUser);
 
     try {
+      const token = await currentUser.getIdToken();
 
       const response = await axios.get(
-        "/api/categories/"
+        `${import.meta.env.VITE_API_URL}/api/categories`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
-      setCategories(response.data);
+      console.log("Categories API response:", response.data);
 
+      setCategories(
+        Array.isArray(response.data)
+          ? response.data
+          : response.data.categories || []
+      );
     } catch (err) {
-
       setError(
         err.response?.data?.message ||
         "Failed to load categories"
       );
-
     }
-  };
+  });
 
-  fetchCategories();
-  
-}, []);
+  return () => unsubscribe();
+}, [navigate]);
+
 
 
   const handleChange = (e) => {
@@ -60,36 +79,47 @@ const AddProduct = () => {
 
   };
 
-  const handleSubmit = async (e) => {
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    e.preventDefault();
+  // Validate purchase price for initial stock
+  if (
+    Number(formData.quantity) > 0 &&
+    (formData.purchasePrice === "" ||
+      Number(formData.purchasePrice) < 0)
+  ) {
+    setError("Please enter a valid Purchase Price per Unit.");
+    return;
+  }
 
-    try {
-
-      await axios.post(
-        "/api/products",
-        formData
-      );
-
-      setTimeout(()=>{
-
-          toast.success("Product added successfully!");
-
-      }, 200);
-
-      navigate("/products");
-
-    } catch (err) {
-
-      setError(
-        err.response?.data?.message ||
-        "Failed to add product"
-      );
-
+  try {
+    if (!user) {
+      setError("Please log in to add a product.");
+      return;
     }
 
-  };
+    const token = await user.getIdToken();
 
+    await axios.post(
+      `${import.meta.env.VITE_API_URL}/api/products`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    toast.success("Product added successfully!");
+    navigate("/products");
+
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Failed to add product"
+    );
+  }
+};
   return (
 
     <div className="min-h-screen flex bg-slate-100">
@@ -197,7 +227,7 @@ const AddProduct = () => {
                 {/* Price */}
                 <div>
                   <label className="block mb-1 font-medium">
-                    Price
+                    Price (₹)
                   </label>
 
                   <input
@@ -207,9 +237,29 @@ const AddProduct = () => {
                     onChange={handleChange}
                     required
                     min="0"
+                    step="0.01"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
+
+                {/* Purchase Price per unit */}
+                <div>
+  <label className="block text-sm font-medium mb-1">
+    Purchase Price per Unit (₹)
+  </label>
+  <input
+    type="number"
+    name="purchasePrice"
+    value={formData.purchasePrice}
+    onChange={handleChange}
+    min="0"
+    step="0.01"
+    className="w-full border rounded-lg px-3 py-2"
+  />
+  <p className="text-xs text-gray-500 mt-1">
+    Required when initial stock quantity is greater than zero.
+  </p>
+</div>
 
                 {/* Supplier */}
                 <div>
