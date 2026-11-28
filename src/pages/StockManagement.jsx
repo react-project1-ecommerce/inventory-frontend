@@ -19,8 +19,12 @@ const StockManagement = () => {
 
   const [purchasePrice, setPurchasePrice] = useState("");
 
+  const [suppliers, setSuppliers] = useState([]);  //suppliers will hold the supplier list fetched from MongoDB.
+  const [supplier, setSupplier] = useState("");  //supplier will hold the supplier selected by the user.
+
   useEffect(()=>{
 
+       //Firebase authentication
        const unsubscribe = onAuthStateChanged(auth,(user)=>{
 
           if (!user)
@@ -30,6 +34,7 @@ const StockManagement = () => {
           }
 
           fetchProducts(user);
+          fetchSuppliers(user);
 
        });
 
@@ -65,6 +70,26 @@ const StockManagement = () => {
 
   };
 
+  const fetchSuppliers = async (user) => {
+  try {
+    const token = await user.getIdToken();
+
+    const res = await axios.get(
+      `${import.meta.env.VITE_API_URL}/api/suppliers`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    setSuppliers(res.data);
+
+  } catch (error) {
+    console.error("Failed to fetch suppliers:", error);
+  }
+};
+
 
 const handleSubmit = async (e) => {
   e.preventDefault();
@@ -78,7 +103,16 @@ const handleSubmit = async (e) => {
     movementType === "in" &&
   (!purchasePrice || Number(purchasePrice) <= 0)
 ) {
-  alert("Please enter a valid Purchase Price per Unit.");
+  toast.error("Please enter a valid Purchase Price per Unit.");
+  return;
+}
+
+if (
+  movementType === "in" &&
+  reason === "Supplier delivery" &&
+  !supplier
+) {
+  toast.error("Please select a supplier.");
   return;
 }
 
@@ -86,7 +120,7 @@ const handleSubmit = async (e) => {
     const user = auth.currentUser;
 
     if (!user) {
-      alert("Please login again.");
+      toast.error("Please login again.");
       navigate("/login");
       return;
     }
@@ -100,6 +134,7 @@ const handleSubmit = async (e) => {
   movementType,
   quantity: Number(quantity),
   purchasePrice: movementType === "in" ? Number(purchasePrice) : undefined,
+  supplier: movementType === "in" && reason === "Supplier delivery" ? supplier : undefined,
   reason,
 },
       {
@@ -111,17 +146,20 @@ const handleSubmit = async (e) => {
 
     //alert(res.data.message);
 
+    //state-reset section
+
     setProduct("");
     setQuantity("");
     setReason("");
     setPurchasePrice("");
+    setSupplier("");
 
     await fetchProducts(user);
 
     toast.success("Stock updated and history recorded successfully");
     
   } catch (error) {
-    alert(
+    toast.error(
       error.response?.data?.message ||
       "Failed to update stock."
     );
@@ -247,6 +285,29 @@ const handleSubmit = async (e) => {
   </div>
 )}
 
+            {movementType === "in" && reason === "Supplier delivery" && (
+                      <div>
+                        <label className="block mb-2 font-medium">
+                          Supplier
+                        </label>
+
+                        <select
+                          value={supplier}
+                          onChange={(e) => setSupplier(e.target.value)}
+                          className="w-full border rounded p-2"
+                          required
+                        >
+                          <option value="">Select Supplier</option>
+
+                          {suppliers.map((s) => (
+                            <option key={s._id} value={s._id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+)}
+
             <div>
               <label className="block mb-2 font-medium">
                 Reason
@@ -254,7 +315,7 @@ const handleSubmit = async (e) => {
 
               <select
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => {setReason(e.target.value);setSupplier("");}}
                 className="w-full border rounded p-2"
                 required
               >
